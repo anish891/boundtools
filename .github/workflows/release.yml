@@ -19,7 +19,7 @@ jobs:
         run: |
           version=$(grep -m1 '^version' pyproject.toml | cut -d'"' -f2)
           test "v${version}" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} != v${version}"; exit 1; }
-      - run: uv sync
+      - run: uv sync --all-extras
       - run: uv run pytest
       - run: uv build
       - run: uvx twine check --strict dist/*

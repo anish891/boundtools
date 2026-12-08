@@ -29,6 +29,14 @@ Homepage = "https://github.com/anish891/boundtools"
 Source = "https://github.com/anish891/boundtools"
 Issues = "https://github.com/anish891/boundtools/issues"
 
+[project.optional-dependencies]
+mcp = [
+    "mcp>=2,<3",
+]
+examples = [
+    "anthropic>=0.70",
+]
+
 [dependency-groups]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.6", "mypy>=1.10"]
 

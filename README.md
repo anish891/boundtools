@@ -2,10 +2,11 @@
 
 **Strict, bounded tools for LLM agents.** The model can only pick a tool you registered and propose arguments. `boundtools` validates those arguments against a strict schema, requires approval before anything with side effects runs, and records every call (including refused and failed ones) in a tamper-evident, hash-chained audit log.
 
-Works with any model or framework: it produces tool specs in OpenAI, Anthropic and MCP formats, and the only dependency is Pydantic.
+Works with any model or framework: it produces tool specs in OpenAI, Anthropic and MCP formats, and the only dependency is Pydantic. It can also serve your tools as an MCP server.
 
 ```bash
-pip install boundtools
+pip install boundtools          # core: Pydantic only
+pip install "boundtools[mcp]"   # + MCP server adapter (MCP Python SDK 2.x)
 ```
 
 ## Why
@@ -116,6 +117,38 @@ AuditLog.from_jsonl("audit.jsonl").verify()
 
 This detects modified, deleted or re-ordered entries. It does not stop someone with write access who recomputes the whole chain. To guard against that, store `head` outside the system.
 
+## Serve your tools over MCP
+
+```python
+import asyncio
+from boundtools.mcp_server import run_stdio
+
+asyncio.run(run_stdio(tools, "orders"))  # tools = the ToolRegistry from above
+```
+
+Any MCP client (Claude Code, Claude Desktop, Cursor, ...) can now list and call the tools, and every call still goes through the registry: validation, approval and the audit log happen **on the server side**, whatever the client does. Following the MCP spec, problems the model can fix (bad arguments, a refused approval, a tool error) return a result with `is_error: true`, and an unregistered tool name returns a protocol error. Read-only tools are marked with `readOnlyHint`, side-effect tools with `destructiveHint`.
+
+Use `as_mcp_server(registry)` to get the server object for another transport (for example Streamable HTTP), or `as_mcp_server(registry.read_only_subset())` to expose only the safe tools.
+
+## Examples
+
+- [`examples/claude_agent.py`](examples/claude_agent.py): a support agent on Claude. It looks up orders, gets bad arguments rejected and corrects itself, and asks you in the terminal before any refund. It prints the audit log at the end.
+
+  ```bash
+  uv sync --extra examples
+  ant auth login        # or: export ANTHROPIC_API_KEY=...
+  uv run python examples/claude_agent.py "Order A1002 arrived broken. Can I get my money back?"
+  ```
+
+- [`examples/mcp_server.py`](examples/mcp_server.py): the same tools as an MCP server over stdio.
+
+  ```bash
+  uv sync --extra mcp
+  claude mcp add orders -- uv --directory "$PWD" run python examples/mcp_server.py
+  ```
+
+Both examples are tested offline in `tests/test_examples.py`, with a scripted model client and a real stdio MCP session.
+
 ## Origin
 
 Extracted from [GraphSentinel AI](https://github.com/anish891/graph_sentinel), a security-investigation agent whose tools, approvals and audit trail work this way.
@@ -123,7 +156,7 @@ Extracted from [GraphSentinel AI](https://github.com/anish891/graph_sentinel), a
 ## Development
 
 ```bash
-uv sync
+uv sync --all-extras
 uv run pytest
 uv run ruff check . && uv run mypy
 ```
